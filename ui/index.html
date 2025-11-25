@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Betting Pool Contract UI</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      /* Initial simple layout (baseline UI) */
+      body {
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: #050816;
+        color: #e5e7eb;
+        margin: 0;
+        padding: 0;
+      }
+      main {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 24px 16px 64px;
+      }
+      h1 {
+        font-size: 1.8rem;
+        margin-bottom: 0.5rem;
+      }
+      .subtitle {
+        color: #9ca3af;
+        margin-bottom: 1.5rem;
+      }
+      .card-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 16px;
+        margin-bottom: 24px;
+      }
+      .card {
+        background: radial-gradient(circle at top left, #1f2937, #020617);
+        border-radius: 12px;
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        padding: 16px 18px 18px;
+        box-shadow: 0 18px 40px rgba(15, 23, 42, 0.9);
+      }
+      .card h2 {
+        font-size: 1rem;
+        margin-top: 0;
+        margin-bottom: 0.75rem;
+      }
+      .label {
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #9ca3af;
+        margin-bottom: 0.25rem;
+      }
+      .metric {
+        font-size: 1.25rem;
+        font-weight: 600;
+      }
+      .row {
+        display: flex;
+        gap: 12px;
+        margin-bottom: 10px;
+      }
+      .row-column {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+      }
+      input[type="text"],
+      input[type="number"] {
+        padding: 8px 10px;
+        border-radius: 8px;
+        border: 1px solid rgba(148, 163, 184, 0.7);
+        background: rgba(15, 23, 42, 0.9);
+        color: #e5e7eb;
+        font-size: 0.9rem;
+      }
+      input:focus {
+        outline: 2px solid #22c55e;
+        outline-offset: 1px;
+      }
+      button {
+        padding: 8px 12px;
+        border-radius: 999px;
+        border: none;
+        cursor: pointer;
+        font-size: 0.9rem;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: linear-gradient(to right, #22c55e, #22d3ee);
+        color: #020617;
+        box-shadow: 0 12px 24px rgba(34, 197, 94, 0.55);
+      }
+      button.secondary {
+        background: transparent;
+        border: 1px dashed rgba(148, 163, 184, 0.8);
+        color: #e5e7eb;
+        box-shadow: none;
+      }
+      button:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+        box-shadow: none;
+      }
+      .pill {
+        padding: 3px 8px;
+        border-radius: 999px;
+        font-size: 0.7rem;
+        border: 1px solid rgba(148, 163, 184, 0.6);
+        color: #9ca3af;
+      }
+      .status-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 18px;
+      }
+      .status-message {
+        font-size: 0.8rem;
+        color: #a3e635;
+        min-height: 1em;
+      }
+      .status-message.error {
+        color: #f97373;
+      }
+      .small {
+        font-size: 0.75rem;
+        color: #9ca3af;
+      }
+      .toggle-group {
+        display: inline-flex;
+        background: rgba(15, 23, 42, 0.95);
+        padding: 3px;
+        border-radius: 999px;
+        border: 1px solid rgba(148, 163, 184, 0.6);
+      }
+      .toggle-group button {
+        box-shadow: none;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        background: transparent;
+        color: #9ca3af;
+      }
+      .toggle-group button.active {
+        background: #22c55e;
+        color: #020617;
+      }
+      .section-title {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        margin-bottom: 6px;
+      }
+      .section-title h2 {
+        margin: 0;
+      }
+      .section-title span {
+        font-size: 0.75rem;
+        color: #9ca3af;
+      }
+      @media (max-width: 640px) {
+        .status-bar {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+      }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/@stacks/transactions@6.9.0/dist/index.umd.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@stacks/connect@7.0.0/dist/connect.umd.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Betting Pool Contract</h1>
+        <p class="subtitle">
+          Prediction markets with trustless pool management. Provide liquidity, place YES/NO bets,
+          and settle outcomes on Stacks.
+        </p>
+      </header>
+
+      <section class="status-bar">
+        <div>
+          <span class="label">Connected wallet</span>
+          <div id="connected-address" class="metric">Not connected</div>
+        </div>
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <button id="connect-btn">Connect Stacks wallet</button>
+          <span class="pill">Network: Devnet (Clarinet)</span>
+        </div>
+      </section>
+
+      <section class="card-grid">
+        <!-- Pool + market overview -->
+        <article class="card">
+          <div class="section-title">
+            <h2>Market overview</h2>
+            <span id="market-status-pill" class="pill">Not created</span>
+          </div>
+          <p id="market-question" class="small">No market configured yet.</p>
+          <div class="row">
+            <div class="row-column">
+              <span class="label">Resolve height</span>
+              <div class="metric" id="resolve-height">–</div>
+            </div>
+            <div class="row-column">
+              <span class="label">Winning outcome</span>
+              <div class="metric" id="winning-outcome">–</div>
+            </div>
+          </div>
+          <hr style="border-color: rgba(31, 41, 55, 0.9); margin: 12px 0;" />
+          <div class="row">
+            <div class="row-column">
+              <span class="label">Pool balance (uSTX)</span>
+              <div class="metric" id="pool-balance">0</div>
+            </div>
+            <div class="row-column">
+              <span class="label">Total LP shares</span>
+              <div class="metric" id="total-shares">0</div>
+            </div>
+          </div>
+          <p class="small">
+            Use the actions on the right to create a market, provide liquidity, bet, and resolve. Then
+            return here and hit <strong>Refresh state</strong> to see the latest on-chain values.
+          </p>
+          <button class="secondary" id="refresh-state-btn">Refresh state</button>
+        </article>
+
+        <!-- LP actions -->
+        <article class="card">
+          <div class="section-title">
+            <h2>Provide / withdraw liquidity</h2>
+            <span>Your LP position</span>
+          </div>
+          <p class="small">
+            Deposit STX into the shared pool and receive LP shares. Withdraw by burning shares for a
+            proportional amount of the pool.
+          </p>
+          <div class="row">
+            <div class="row-column">
+              <label class="label" for="lp-amount">Amount (uSTX)</label>
+              <input id="lp-amount" type="number" min="0" step="1" placeholder="e.g. 100000000" />
+            </div>
+          </div>
+          <div class="row" style="margin-bottom: 14px;">
+            <button id="provide-liquidity-btn">Provide liquidity</button>
+          </div>
+          <div class="row">
+            <div class="row-column">
+              <label class="label" for="lp-shares-to-burn">Burn shares</label>
+              <input
+                id="lp-shares-to-burn"
+                type="number"
+                min="0"
+                step="1"
+                placeholder="Number of LP shares to burn"
+              />
+            </div>
+          </div>
+          <div class="row">
+            <button id="withdraw-liquidity-btn" class="secondary">Withdraw liquidity</button>
+          </div>
+          <p class="small" id="lp-shares-label">LP shares: –</p>
+        </article>
+
+        <!-- Betting actions -->
+        <article class="card">
+          <div class="section-title">
+            <h2>Place a bet</h2>
+            <span>YES / NO position</span>
+          </div>
+          <p class="small">
+            Choose a side and stake STX into the pool. After resolution, winning side can claim
+            proportional winnings.
+          </p>
+          <div class="row" style="align-items: center; margin-bottom: 14px;">
+            <span class="label">Side</span>
+            <div class="toggle-group" id="bet-side-toggle">
+              <button type="button" data-side="yes" class="active">YES</button>
+              <button type="button" data-side="no">NO</button>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-column">
+              <label class="label" for="bet-amount">Stake (uSTX)</label>
+              <input
+                id="bet-amount"
+                type="number"
+                min="0"
+                step="1"
+                placeholder="e.g. 100000000"
+              />
+            </div>
+          </div>
+          <div class="row">
+            <button id="place-bet-btn">Place bet</button>
+          </div>
+          <div class="row" style="margin-top: 12px;">
+            <button id="claim-winnings-btn" class="secondary">Claim winnings</button>
+          </div>
+          <p class="small" id="bet-position-label">Your position: YES 0 / NO 0 uSTX</p>
+        </article>
+
+        <!-- Owner actions -->
+        <article class="card">
+          <div class="section-title">
+            <h2>Owner controls</h2>
+            <span>Admin-only</span>
+          </div>
+          <p class="small">
+            Create a new market and resolve its outcome. In production this would be driven by an
+            oracle or governance.
+          </p>
+          <div class="row">
+            <div class="row-column">
+              <label class="label" for="market-question-input">Question</label>
+              <input id="market-question-input" type="text" placeholder="e.g. Will BTC close above $100k?" />
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-column">
+              <label class="label" for="resolve-height-input">Resolve height</label>
+              <input
+                id="resolve-height-input"
+                type="number"
+                min="0"
+                step="1"
+                placeholder="e.g. 500"
+              />
+            </div>
+          </div>
+          <div class="row" style="margin-top: 8px;">
+            <button id="create-market-btn">Create market</button>
+          </div>
+          <hr style="border-color: rgba(31, 41, 55, 0.9); margin: 14px 0;" />
+          <div class="row" style="align-items: center;">
+            <span class="label">Resolve outcome</span>
+            <div class="toggle-group" id="resolve-outcome-toggle">
+              <button type="button" data-side="yes" class="active">YES wins</button>
+              <button type="button" data-side="no">NO wins</button>
+            </div>
+          </div>
+          <div class="row" style="margin-top: 8px;">
+            <button id="resolve-market-btn" class="secondary">Resolve market</button>
+          </div>
+        </article>
+      </section>
+
+      <p id="status" class="status-message"></p>
+      <p id="error" class="status-message error"></p>
+
+      <p class="small">
+        Note: This UI is intended for local Clarinet devnet usage. Configure the contract
+        address/name in the script section below to match your deployment.
+      </p>
+    </main>
+
+    <script>
+      // Redesigned interaction layer: all contract calls are funneled through a
+      // single helper that sets status messages and surfaces any errors.
+      const CONTRACT_ADDRESS = "ST000000000000000000002AMW42H"; // replace with your devnet deployer
+      const CONTRACT_NAME = "betting-pool";
+
+      const { StacksMainnet, StacksTestnet } = window.StacksNetwork || {};
+      const { openContractCall, showConnect } = window.connect || {};
+      const { AnchorMode, PostConditionMode, uintCV, standardPrincipalCV, someCV, cvToHex } =
+        window.StacksTransactions || {};
+
+      const statusEl = document.getElementById("status");
+      const errorEl = document.getElementById("error");
+      const addrEl = document.getElementById("connected-address");
+
+      let connectedAddress = null;
+
+      function setStatus(message) {
+        if (message) {
+          statusEl.textContent = message;
+        } else {
+          statusEl.textContent = "";
+        }
+      }
+
+      function setError(message) {
+        if (message) {
+          errorEl.textContent = message;
+        } else {
+          errorEl.textContent = "";
+        }
+      }
+
+      async function connectWallet() {
+        if (!showConnect) {
+          setError("Stacks connect library not loaded. Check network connection.");
+          return;
+        }
+        return new Promise((resolve) => {
+          showConnect({
+            appDetails: {
+              name: "Betting Pool Contract",
+              icon: window.location.origin + "/favicon.ico",
+            },
+            onFinish: (data) => {
+              const addr = data?.userSession?.loadUserData?.().profile?.stxAddress?.testnet;
+              if (addr) {
+                connectedAddress = addr;
+                addrEl.textContent = addr;
+                setStatus("Wallet connected.");
+              }
+              resolve(addr);
+            },
+          });
+        });
+      }
+
+      async function callContract({ functionName, functionArgs, postConditionMode = PostConditionMode.Deny }) {
+        setError("");
+        if (!connectedAddress) {
+          await connectWallet();
+          if (!connectedAddress) return;
+        }
+        if (!openContractCall) {
+          setError("openContractCall not available. Make sure @stacks/connect is loaded.");
+          return;
+        }
+        return new Promise((resolve, reject) => {
+          openContractCall({
+            network: new StacksTestnet(),
+            anchorMode: AnchorMode.Any,
+            contractAddress: CONTRACT_ADDRESS,
+            contractName: CONTRACT_NAME,
+            functionName,
+            functionArgs,
+            postConditionMode,
+            onFinish: (data) => {
+              setStatus(`Submitted transaction ${data.txId}`);
+              resolve(data);
+            },
+            onCancel: () => {
+              setError("Transaction cancelled by user.");
+              reject(new Error("Cancelled"));
+            },
+          });
+        });
+      }
+
+      // Toggle groups (UX improvement over simple radio buttons)
+      function setupToggleGroup(rootId, onChange) {
+        const root = document.getElementById(rootId);
+        if (!root) return;
+        const buttons = Array.from(root.querySelectorAll("button[data-side]"));
+        buttons.forEach((btn) => {
+          btn.addEventListener("click", () => {
+            buttons.forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            onChange(btn.dataset.side);
+          });
+        });
+        const active = buttons.find((b) => b.classList.contains("active"));
+        return active ? active.dataset.side : null;
+      }
+
+      let betSide = "yes";
+      let resolveSide = "yes";
+
+      betSide = setupToggleGroup("bet-side-toggle", (side) => {
+        betSide = side;
+      });
+      resolveSide = setupToggleGroup("resolve-outcome-toggle", (side) => {
+        resolveSide = side;
+      });
+
+      document.getElementById("connect-btn").addEventListener("click", () => {
+        connectWallet();
+      });
+
+      document.getElementById("provide-liquidity-btn").addEventListener("click", async () => {
+        const amount = Number(document.getElementById("lp-amount").value || "0");
+        if (!amount || amount <= 0) {
+          setError("Enter a positive liquidity amount in uSTX.");
+          return;
+        }
+        setStatus("Sending provide-liquidity transaction...");
+        await callContract({
+          functionName: "provide-liquidity",
+          functionArgs: [uintCV(amount)],
+        }).catch(() => {});
+      });
+
+      document.getElementById("withdraw-liquidity-btn").addEventListener("click", async () => {
+        const shares = Number(document.getElementById("lp-shares-to-burn").value || "0");
+        if (!shares || shares <= 0) {
+          setError("Enter the number of LP shares to burn.");
+          return;
+        }
+        setStatus("Sending withdraw-liquidity transaction...");
+        await callContract({
+          functionName: "withdraw-liquidity",
+          functionArgs: [uintCV(shares)],
+        }).catch(() => {});
+      });
+
+      document.getElementById("place-bet-btn").addEventListener("click", async () => {
+        const amount = Number(document.getElementById("bet-amount").value || "0");
+        if (!amount || amount <= 0) {
+          setError("Enter a positive bet amount in uSTX.");
+          return;
+        }
+        setStatus("Sending place-bet transaction...");
+        await callContract({
+          functionName: "place-bet",
+          functionArgs: [betSide === "yes" ? types.bool(true) : types.bool(false), uintCV(amount)],
+        }).catch(() => {});
+      });
+
+      document.getElementById("claim-winnings-btn").addEventListener("click", async () => {
+        setStatus("Sending claim-winnings transaction...");
+        await callContract({
+          functionName: "claim-winnings",
+          functionArgs: [],
+        }).catch(() => {});
+      });
+
+      document.getElementById("create-market-btn").addEventListener("click", async () => {
+        const question = document.getElementById("market-question-input").value.trim();
+        const height = Number(document.getElementById("resolve-height-input").value || "0");
+        if (!question || !height) {
+          setError("Enter a question and resolve height.");
+          return;
+        }
+        setStatus("Creating market...");
+        await callContract({
+          functionName: "create-market",
+          functionArgs: [types.utf8(question), uintCV(height)],
+        }).catch(() => {});
+      });
+
+      document.getElementById("resolve-market-btn").addEventListener("click", async () => {
+        setStatus("Resolving market...");
+        await callContract({
+          functionName: "resolve-market",
+          functionArgs: [resolveSide === "yes" ? types.bool(true) : types.bool(false)],
+        }).catch(() => {});
+      });
+
+      // Read-only helpers using the Clarinet devnet API endpoint are intentionally
+      // omitted to keep this file self-contained. You can extend this by calling
+      // the devnet node's /v2/contracts/call-read endpoint and wiring the
+      // results into the #refresh-state-btn handler.
+
+      document.getElementById("refresh-state-btn").addEventListener("click", () => {
+        setStatus(
+          "In a real deployment, this would fetch get-market, get-pool, and get-bet via the Stacks node API."
+        );
+      });
+    </script>
+  </body>
+</html>
