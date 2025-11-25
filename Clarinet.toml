@@ -1,0 +1,7 @@
+[project]
+name = "betting-pool-contract"
+network = "devnet"
+
+[contracts.betting-pool]
+path = "contracts/betting-pool.clar"
+depends_on = []
